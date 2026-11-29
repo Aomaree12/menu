@@ -138,7 +138,7 @@
       box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(var(--card-rgb), 0.12);
     }
 
-    /* Front-most Card: SOLID CRISP OPAQUE (ไม่โปร่งใส มองไม่เห็นด้านหลัง) */
+    /* Front-most Card: SOLID CRISP OPAQUE */
     .menu-card.is-front {
       background: linear-gradient(160deg, #09152b 0%, #050c1a 55%, #0b1c38 100%) !important;
       backdrop-filter: none !important;
@@ -269,7 +269,7 @@
       transform: rotate(45deg);
     }
 
-    /* Webcam Mini Preview (Only shown when hand gesture enabled inside Settings) */
+    /* Webcam Mini Preview */
     #webcam-hud {
       position: fixed;
       bottom: 16px;
@@ -342,7 +342,7 @@
     </p>
   </header>
 
-  <!-- Subtle Discreet Settings Gear Button (No speaker/hand buttons cluttering screen) -->
+  <!-- Subtle Discreet Settings Gear Button -->
   <button id="subtle-gear-btn" onclick="openSettings()" title="ตั้งค่าระบบ & เมนู">
     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
       <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
@@ -350,12 +350,12 @@
     </svg>
   </button>
 
-  <!-- 3D Grabbable Orbiting Menu Stage (Clean Screen - No bottom text clutter) -->
+  <!-- 3D Grabbable Orbiting Menu Stage -->
   <main id="orbit-stage">
     <div id="orbit-ring"></div>
   </main>
 
-  <!-- Optional Hand Gesture Mini Camera (Hidden unless turned on in Settings) -->
+  <!-- Optional Hand Gesture Mini Camera -->
   <div id="webcam-hud">
     <video id="webcam-video" playsinline></video>
     <div id="gesture-badge" class="absolute bottom-1 left-1 right-1 text-[10px] text-center bg-slate-950/80 text-cyan-300 rounded px-1 truncate">
@@ -396,7 +396,7 @@
     </div>
   </div>
 
-  <!-- Settings Modal (Contains SFX toggle, Hand Gesture toggle, System Name, Glow Colors, Links, Google Sheets Sync) -->
+  <!-- Settings Modal -->
   <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-3 sm:p-5">
     <div class="w-full max-w-4xl max-h-[92vh] flex flex-col bg-slate-900 border border-cyan-500/40 rounded-2xl shadow-[0_0_50px_rgba(0,229,255,0.2)] overflow-hidden">
       
@@ -429,7 +429,7 @@
                    class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white focus:border-cyan-400 focus:outline-none">
           </div>
 
-          <!-- Toggles for SFX & Hand Gesture (Hidden from main screen) -->
+          <!-- Toggles for SFX & Hand Gesture -->
           <div class="flex flex-wrap items-center gap-3 pt-1">
             <button type="button" id="toggle-sfx-btn" onclick="toggleSfx()"
                     class="flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold border transition">
@@ -567,11 +567,13 @@
     // ==========================================
     // 2. APPLICATION STATE & STORAGE
     // ==========================================
+    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbwdcTiXM2kwYhKkfyNnHjQu4XpJYtKNE1vkeLx-t1jUr2Ni3KnSttvQkvFQOSbdDj6eOQ/exec';
+
     let state = {
       systemTitle: 'SMART HEMO-HUB 3D',
       systemSubtitle: 'หน่วยไตเทียม สถาบันบำราศนราดูร',
       bgUrl: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=2000&q=85',
-      gasUrl: '',
+      gasUrl: DEFAULT_GAS_URL,
       sfxEnabled: true,
       handEnabled: false,
       menus: JSON.parse(JSON.stringify(DEFAULT_MENUS))
@@ -583,6 +585,9 @@
         if (saved) {
           const parsed = JSON.parse(saved);
           state = { ...state, ...parsed };
+          if (!state.gasUrl) {
+            state.gasUrl = DEFAULT_GAS_URL;
+          }
           if (!state.menus || state.menus.length === 0) {
             state.menus = JSON.parse(JSON.stringify(DEFAULT_MENUS));
           }
@@ -675,7 +680,7 @@
     const orbitRing = document.getElementById('orbit-ring');
     const orbitStage = document.getElementById('orbit-stage');
     let cardElements = [];
-    let currentAngle = 0;      // in radians
+    let currentAngle = 0;
     let targetAngle = 0;
     let velocity = 0;
     let isDragging = false;
@@ -728,7 +733,6 @@
       if (count === 0) return;
       const step = (Math.PI * 2) / count;
       const desired = -index * step;
-      // Shortest angular distance
       let diff = desired - currentAngle;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
@@ -752,9 +756,8 @@
         const theta = currentAngle + i * step;
         const x = Math.sin(theta) * radiusX;
         const z = Math.cos(theta) * radiusZ;
-        const y = -Math.cos(theta) * 14; // subtle vertical arc
+        const y = -Math.cos(theta) * 14;
 
-        // Normalize depth from 0 (back) to 1 (front)
         const depthNorm = (z + radiusZ) / (2 * radiusZ);
         const scale = 0.56 + depthNorm * 0.54;
         const rotateY = Math.sin(theta) * 28;
@@ -767,7 +770,6 @@
         card.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${rotateY.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
         card.style.zIndex = Math.round(depthNorm * 40);
 
-        // Front card vs side cards opacity
         if (i === closestIdx && depthNorm > 0.88) {
           card.classList.add('is-front');
           card.style.opacity = '1';
@@ -777,7 +779,6 @@
         }
       });
 
-      // Trigger tick SFX & ambient color update when active front item changes
       if (closestIdx !== lastActiveIndex) {
         if (lastActiveIndex !== -1 && !force) {
           playTickSound(velocity * 20);
@@ -795,7 +796,6 @@
       }
     }
 
-    // Drag / Grab / Touch / Wheel Physics
     orbitStage.addEventListener('pointerdown', (e) => {
       isDragging = true;
       startX = e.clientX;
@@ -806,7 +806,6 @@
     });
 
     window.addEventListener('pointermove', (e) => {
-      // Subtle background parallax
       const nx = (e.clientX / window.innerWidth - 0.5) * 16;
       const ny = (e.clientY / window.innerHeight - 0.5) * 12;
       document.getElementById('bg-layer').style.transform = `translate3d(${-nx}px, ${-ny}px, 0) scale(1.04)`;
@@ -824,7 +823,6 @@
     window.addEventListener('pointerup', () => {
       if (!isDragging) return;
       isDragging = false;
-      // Apply inertia and magnetic snap
       targetAngle = currentAngle + velocity * 14;
       snapNearest();
     });
@@ -891,7 +889,6 @@
       camera.position.set(0, 2.2, 8.5);
       camera.lookAt(0, -0.3, 0);
 
-      // Glowing Holographic Base Ring
       const ringGeo = new THREE.RingGeometry(2.7, 2.82, 64);
       const ringMat = new THREE.MeshBasicMaterial({
         color: 0x00e5ff,
@@ -904,7 +901,6 @@
       baseRing.position.y = -2.1;
       scene.add(baseRing);
 
-      // Dashed Outer Tech Ring
       const outerGeo = new THREE.RingGeometry(3.15, 3.18, 64);
       const outerMat = new THREE.MeshBasicMaterial({
         color: 0x00e5ff,
@@ -917,7 +913,6 @@
       outerRing.position.y = -2.12;
       scene.add(outerRing);
 
-      // Ambient Floating Particles
       const pCount = 90;
       const pGeo = new THREE.BufferGeometry();
       const pPos = new Float32Array(pCount * 3);
@@ -1174,7 +1169,7 @@
       state.systemTitle = document.getElementById('input-sys-title').value.trim() || 'SMART HEMO-HUB 3D';
       state.systemSubtitle = document.getElementById('input-sys-subtitle').value.trim();
       state.bgUrl = document.getElementById('input-bg-url').value.trim();
-      state.gasUrl = document.getElementById('input-gas-url').value.trim();
+      state.gasUrl = document.getElementById('input-gas-url').value.trim() || DEFAULT_GAS_URL;
       state.menus = JSON.parse(JSON.stringify(tempMenus));
 
       saveLocalState();
@@ -1182,7 +1177,6 @@
       buildMenuCards();
       closeSettings();
 
-      // Sync to Google Sheets if GAS URL is configured
       if (state.gasUrl) {
         try {
           Swal.fire({
@@ -1228,24 +1222,11 @@
             color: '#fff'
           });
         }
-      } else {
-        Swal.fire({
-          icon: 'success',
-          title: 'บันทึกการตั้งค่าแล้ว',
-          timer: 1300,
-          showConfirmButton: false,
-          background: '#0f172a',
-          color: '#fff'
-        });
       }
     }
 
     async function syncFromGoogleSheet() {
-      const url = document.getElementById('input-gas-url').value.trim();
-      if (!url) {
-        Swal.fire({ icon: 'info', title: 'กรุณาวางลิงก์ Apps Script ก่อน', background: '#0f172a', color: '#fff' });
-        return;
-      }
+      const url = document.getElementById('input-gas-url').value.trim() || DEFAULT_GAS_URL;
       try {
         Swal.fire({ title: 'กำลังดึงข้อมูลจาก Google Sheets...', background: '#0f172a', color: '#fff', didOpen: () => Swal.showLoading() });
         const res = await fetch(url);
@@ -1312,10 +1293,9 @@
           }
 
           const lm = results.multiHandLandmarks[0];
-          const wristX = 1 - lm[0].x; // mirrored
+          const wristX = 1 - lm[0].x;
           const now = Date.now();
 
-          // Check Fist (all fingertips lower than PIP joints)
           const isFist = lm[8].y > lm[6].y && lm[12].y > lm[10].y && lm[16].y > lm[14].y && lm[20].y > lm[18].y;
           if (isFist && now - gestureCooldown > 1500) {
             gestureCooldown = now;
@@ -1377,7 +1357,6 @@
       buildMenuCards();
       animateLoop();
 
-      // Auto-fetch latest menu data from Google Sheets if URL is already saved
       if (state.gasUrl) {
         try {
           const res = await fetch(state.gasUrl);
