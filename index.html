@@ -374,7 +374,7 @@
     </div>
   </div>
 
-  <!-- In-App Holographic Website Frame -->
+  <!-- In-App Holographic Website Frame (For iframe-compatible links on desktop/mobile) -->
   <div id="browser-modal" class="fixed inset-0 z-50 hidden flex-col bg-slate-950/95 backdrop-blur-md">
     <div class="flex items-center justify-between px-4 py-2.5 bg-slate-900 border-b border-cyan-500/40 shadow-lg gap-2">
       <div class="flex items-center gap-3 min-w-0">
@@ -591,14 +591,12 @@
     ];
 
     const DEFAULT_MENUS = [
-      { id: 1, title: 'Smart Hemo-Hub', subtitle: 'ศูนย์กลางสารสนเทศหน่วยไตเทียม', url: 'https://aomaree12.github.io/Nursing-Department/', icon: 'kidney', color: '#00e5ff' },
-      { id: 2, title: 'Smart RO Analytics', subtitle: 'ระบบเฝ้าระวังคุณภาพน้ำบริสุทธิ์ RO', url: 'https://aomaree12.github.io/Risk/', icon: 'water', color: '#3b82f6' },
-      { id: 3, title: 'HD Fall Safety Model', subtitle: 'ประเมินความเสี่ยงพลัดตกหกล้ม', url: 'https://aomaree12.github.io/Risk/', icon: 'shield', color: '#10b981' },
-      { id: 4, title: 'Antibiotic Lock Guide', subtitle: 'คำนวณการผสมยา Antibiotic Lock', url: 'https://aomaree12.github.io/Nursing-Department/', icon: 'syringe', color: '#a855f7' },
-      { id: 5, title: 'HD Drug Dialyzability', subtitle: 'การปรับขนาดยาในผู้ป่วยฟอกเลือด', url: 'https://aomaree12.github.io/Nursing-Department/', icon: 'pill', color: '#f59e0b' },
-      { id: 6, title: 'Stock Manager FEFO', subtitle: 'บริหารคลังอุปกรณ์สเตอไรด์', url: 'https://aomaree12.github.io/Nursing-Department/', icon: 'box', color: '#00e5ff' },
-      { id: 7, title: 'Hepatitis Surveillance', subtitle: 'เฝ้าระวังไวรัสตับอักเสบและโซนเตียง', url: 'https://aomaree12.github.io/Nursing-Department/', icon: 'biohazard', color: '#ec4899' },
-      { id: 8, title: 'HD Emergency Guide', subtitle: 'แนวทางจัดการภาวะแทรกซ้อนฉุกเฉิน', url: 'https://aomaree12.github.io/Nursing-Department/', icon: 'pulse', color: '#ef4444' }
+      { id: 1, title: 'HD Fall Safety Model', subtitle: 'ประเมินความเสี่ยงพลัดตกหกล้ม (Hendrich)', url: 'https://kidneybidi.my.canva.site/hendrich-model-ui', icon: 'shield', color: '#10b981' },
+      { id: 2, title: 'Antibiotic Lock Calculator', subtitle: 'คำนวณการผสมยา Antibiotic Lock', url: 'https://sites.google.com/view/smartantibioticlockcalculators/full-page-embed', icon: 'syringe', color: '#a855f7' },
+      { id: 3, title: 'HD Drug Dialyzability', subtitle: 'การปรับขนาดยาในผู้ป่วยฟอกเลือด', url: 'https://sites.google.com/view/hddrugdialyzability/full-page-embed', icon: 'pill', color: '#f59e0b' },
+      { id: 4, title: 'HD Complications Guide', subtitle: 'แนวทางจัดการภาวะแทรกซ้อนขณะฟอกเลือด', url: 'https://sites.google.com/view/hd-complications/full-page-embed', icon: 'pulse', color: '#ef4444' },
+      { id: 5, title: 'Smart RO 3D Analytics', subtitle: 'ระบบน้ำบริสุทธิ์ RO แบบ 3 มิติ', url: 'https://eyebidi-aom.github.io/RO3dbidi/', icon: 'water', color: '#3b82f6' },
+      { id: 6, title: 'Hemodialysis Web App', subtitle: 'ระบบสารสนเทศหน่วยไตเทียม', url: 'https://script.google.com/macros/s/AKfycbz2E-kTI-sQw8nH3pMBdZOmA83sioeBlzioL9mdGUy7tDGIGIOrfpHxMykDFd9uKZbSLg/exec', icon: 'kidney', color: '#00e5ff' }
     ];
 
     // ==========================================
@@ -623,7 +621,7 @@
 
     function loadState() {
       try {
-        const saved = localStorage.getItem('hemoHub3D_v2');
+        const saved = localStorage.getItem('hemoHub3D_v3');
         if (saved) {
           const parsed = JSON.parse(saved);
           state = { ...state, ...parsed };
@@ -639,7 +637,7 @@
     }
 
     function saveLocalState() {
-      localStorage.setItem('hemoHub3D_v2', JSON.stringify(state));
+      localStorage.setItem('hemoHub3D_v3', JSON.stringify(state));
     }
 
     function applyVisualSettings() {
@@ -712,7 +710,6 @@
                     paddingAll: '18px',
                     spacing: 'md',
                     contents: [
-                      // ส่วนหัว: ไอคอน + ป้ายหัวเรื่องสีทอง + ชื่อหน่วยงาน
                       {
                         type: 'box',
                         layout: 'vertical',
@@ -749,7 +746,6 @@
                         color: '#9C7A2E',
                         margin: 'md'
                       },
-                      // ชื่อระบบและคำอธิบายของเมนูที่กดแชร์
                       {
                         type: 'box',
                         layout: 'vertical',
@@ -781,7 +777,6 @@
                         color: '#2A3A75',
                         margin: 'md'
                       },
-                      // กล่องข้อมูลผู้ส่ง (รูปโปรไฟล์วงกลมขอบทอง + ชื่อผู้แชร์)
                       {
                         type: 'box',
                         layout: 'horizontal',
@@ -833,7 +828,6 @@
                           }
                         ]
                       },
-                      // ปุ่มเดียว: เปิดลิงก์เฉพาะของระบบที่กดแชร์เท่านั้น
                       {
                         type: 'button',
                         style: 'primary',
@@ -889,7 +883,6 @@
           return;
         }
 
-        // ดึงชื่อและรูปโปรไฟล์ล่าสุดของผู้กดแชร์จาก LINE
         try {
           const prof = await liff.getProfile();
           if (prof) {
@@ -1295,7 +1288,7 @@
     })();
 
     // ==========================================
-    // 7. IN-APP BROWSER LAUNCHER
+    // 7. SMART LINK LAUNCHER (SOLVES LINE & IFRAME ERRORS)
     // ==========================================
     function openMenuUrl(menu) {
       if (!menu || !menu.url) {
@@ -1309,17 +1302,41 @@
         });
         return;
       }
+
       playSelectSound();
+      const url = menu.url.trim();
+
+      // ตรวจสอบเว็บที่บล็อกการฝังใน iframe หรือต้องใช้กราฟิก 3D เต็มประสิทธิภาพ
+      const isBlockedInIframe = /sites\.google\.com|canva\.site|script\.google\.com|RO3dbidi/i.test(url);
+      const isHeavy3D = /RO3dbidi/i.test(url);
+
+      // 1. หากเปิดอยู่ในแอป LINE (LIFF)
+      if (typeof liff !== 'undefined' && liff.isInClient && liff.isInClient()) {
+        // เปิดผ่านหน้าต่างเบราว์เซอร์ของ LINE (ไม่ติด X-Frame-Options และกดปิดมุมซ้ายบนจะกลับมาหน้าเมนู 3D ทันที)
+        liff.openWindow({
+          url: url,
+          external: isHeavy3D // เว็บโมเดล 3D เปิดใน Chrome/Safari ของเครื่องเพื่อให้แสดงผล 3D สมบูรณ์
+        });
+        return;
+      }
+
+      // 2. หากเปิดผ่านเบราว์เซอร์ทั่วไป (คอมพิวเตอร์ / Chrome / Safari) แต่เป็นลิงก์ที่บล็อก iframe
+      if (isBlockedInIframe) {
+        window.open(url, '_blank', 'noopener,noreferrer');
+        return;
+      }
+
+      // 3. เว็บทั่วไปที่รองรับ iframe ให้เปิดในกรอบโฮโลแกรมของแอปตามปกติ
       currentOpenedMenu = menu;
       const modal = document.getElementById('browser-modal');
       const iframe = document.getElementById('app-iframe');
       const loader = document.getElementById('iframe-loader');
 
       document.getElementById('frame-title').textContent = menu.title;
-      document.getElementById('frame-url-text').textContent = menu.url;
-      document.getElementById('frame-external-link').href = menu.url;
+      document.getElementById('frame-url-text').textContent = url;
+      document.getElementById('frame-external-link').href = url;
       loader.style.display = 'flex';
-      iframe.src = menu.url;
+      iframe.src = url;
 
       modal.classList.remove('hidden');
       modal.classList.add('flex');
