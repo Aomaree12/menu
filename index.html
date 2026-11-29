@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Smart Hemo-Hub 3D Command Center</title>
+  
+  <!-- Google Fonts: Prompt & Orbitron -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Three.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  
+  <!-- SweetAlert2 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  
+  <!-- MediaPipe Hands -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+  <style>
+    :root {
+      --active-glow: #00e5ff;
+      --active-glow-rgb: 0, 229, 255;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #030816;
+      font-family: 'Prompt', sans-serif;
+      color: #f8fafc;
+    }
+
+    .font-sci {
+      font-family: 'Orbitron', sans-serif;
+    }
+
+    /* Background Layer */
+    #bg-layer {
+      position: fixed;
+      inset: -20px;
+      background-image: url('https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=2000&q=85');
+      background-size: cover;
+      background-position: center;
+      filter: brightness(0.45) contrast(1.1);
+      transition: transform 0.25s ease-out, background-image 0.5s ease;
+      z-index: 0;
+    }
+
+    /* Ambient Color Aura matching front card */
+    #ambient-aura {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 48%, rgba(var(--active-glow-rgb), 0.22) 0%, rgba(3, 8, 22, 0.72) 68%, rgba(2, 6, 18, 0.92) 100%);
+      pointer-events: none;
+      z-index: 1;
+      transition: background 0.35s ease;
+    }
+
+    /* Three.js Canvas */
+    #three-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* 3D Carousel Stage */
+    #orbit-stage {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      perspective: 1400px;
+      z-index: 10;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #orbit-stage:active {
+      cursor: grabbing;
+    }
+
+    #orbit-ring {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Menu Cards */
+    .menu-card {
+      position: absolute;
+      width: 230px;
+      height: 290px;
+      border-radius: 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 22px 18px;
+      text-align: center;
+      cursor: pointer;
+      will-change: transform, opacity;
+      transition: box-shadow 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+      --card-color: #00e5ff;
+      --card-rgb: 0, 229, 255;
+    }
+
+    /* Side / Back Cards: Translucent Hologram */
+    .menu-card:not(.is-front) {
+      background: linear-gradient(155deg, rgba(10, 25, 47, 0.42) 0%, rgba(4, 12, 28, 0.58) 100%);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(var(--card-rgb), 0.35);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(var(--card-rgb), 0.12);
+    }
+
+    /* Front-most Card: SOLID CRISP OPAQUE (ไม่โปร่งใส มองไม่เห็นด้านหลัง) */
+    .menu-card.is-front {
+      background: linear-gradient(160deg, #09152b 0%, #050c1a 55%, #0b1c38 100%) !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      opacity: 1 !important;
+      border: 2.5px solid var(--card-color);
+      box-shadow:
+        0 0 32px rgba(var(--card-rgb), 0.65),
+        0 0 70px rgba(var(--card-rgb), 0.28),
+        inset 0 0 24px rgba(var(--card-rgb), 0.22);
+      z-index: 50 !important;
+    }
+
+    /* Corner Tech Brackets on Front Card */
+    .menu-card.is-front::before,
+    .menu-card.is-front::after {
+      content: '';
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-color: #ffffff;
+      border-style: solid;
+      pointer-events: none;
+      opacity: 0.9;
+    }
+    .menu-card.is-front::before {
+      top: 10px;
+      left: 10px;
+      border-width: 2.5px 0 0 2.5px;
+      border-top-left-radius: 6px;
+    }
+    .menu-card.is-front::after {
+      bottom: 10px;
+      right: 10px;
+      border-width: 0 2.5px 2.5px 0;
+      border-bottom-right-radius: 6px;
+    }
+
+    .icon-ring {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 18px;
+      position: relative;
+      background: radial-gradient(circle, rgba(var(--card-rgb), 0.24) 0%, rgba(var(--card-rgb), 0.05) 70%);
+      border: 1.5px solid rgba(var(--card-rgb), 0.55);
+      box-shadow: 0 0 22px rgba(var(--card-rgb), 0.35);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .menu-card.is-front .icon-ring {
+      background: radial-gradient(circle, rgba(var(--card-rgb), 0.38) 0%, #071224 85%);
+      border: 2px solid var(--card-color);
+      box-shadow: 0 0 28px rgba(var(--card-rgb), 0.75), inset 0 0 14px rgba(var(--card-rgb), 0.45);
+      transform: scale(1.06);
+    }
+
+    .card-title {
+      font-size: 1.08rem;
+      font-weight: 700;
+      line-height: 1.3;
+      color: #ffffff;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+      margin-bottom: 6px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .card-sub {
+      font-size: 0.76rem;
+      font-weight: 400;
+      color: rgba(226, 232, 240, 0.85);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .menu-card.is-front .launch-pill {
+      margin-top: 14px;
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      background: var(--card-color);
+      color: #030816;
+      box-shadow: 0 0 14px rgba(var(--card-rgb), 0.8);
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .menu-card:not(.is-front) .launch-pill {
+      opacity: 0;
+      height: 0;
+      margin: 0;
+      overflow: hidden;
+    }
+
+    /* Subtle Hidden Settings Trigger */
+    #subtle-gear-btn {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: rgba(255, 255, 255, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 40;
+      transition: all 0.25s ease;
+    }
+    #subtle-gear-btn:hover {
+      background: rgba(15, 23, 42, 0.85);
+      border-color: var(--active-glow);
+      color: var(--active-glow);
+      box-shadow: 0 0 15px rgba(var(--active-glow-rgb), 0.5);
+      transform: rotate(45deg);
+    }
+
+    /* Webcam Mini Preview (Only shown when hand gesture enabled inside Settings) */
+    #webcam-hud {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      width: 120px;
+      height: 90px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1.5px solid var(--active-glow);
+      box-shadow: 0 0 16px rgba(var(--active-glow-rgb), 0.45);
+      z-index: 35;
+      background: #020617;
+      display: none;
+    }
+    #webcam-hud video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    /* Custom Scrollbar for Settings */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.45);
+      border-radius: 999px;
+    }
+
+    @media (max-width: 640px) {
+      .menu-card {
+        width: 195px;
+        height: 255px;
+        padding: 16px 14px;
+      }
+      .icon-ring {
+        width: 78px;
+        height: 78px;
+        margin-bottom: 14px;
+      }
+      .card-title {
+        font-size: 0.96rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Background & Ambient Glow -->
+  <div id="bg-layer"></div>
+  <div id="ambient-aura"></div>
+  <canvas id="three-canvas"></canvas>
+
+  <!-- Minimal Top-Left System Title (Double-click also opens Settings) -->
+  <header id="brand-header" ondblclick="openSettings()" title="ดับเบิลคลิกเพื่อตั้งค่าระบบ"
+    class="fixed top-4 left-5 z-30 cursor-pointer select-none">
+    <div class="flex items-center gap-2.5">
+      <span id="status-dot" class="w-2.5 h-2.5 rounded-full animate-pulse" style="background: var(--active-glow); box-shadow: 0 0 10px var(--active-glow);"></span>
+      <h1 id="display-system-title" class="font-sci text-sm sm:text-base font-bold tracking-wider text-white/90 drop-shadow">
+        SMART HEMO-HUB 3D
+      </h1>
+    </div>
+    <p id="display-system-subtitle" class="text-[11px] sm:text-xs text-slate-300/75 pl-5">
+      หน่วยไตเทียม สถาบันบำราศนราดูร
+    </p>
+  </header>
+
+  <!-- Subtle Discreet Settings Gear Button (No speaker/hand buttons cluttering screen) -->
+  <button id="subtle-gear-btn" onclick="openSettings()" title="ตั้งค่าระบบ & เมนู">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+      <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+    </svg>
+  </button>
+
+  <!-- 3D Grabbable Orbiting Menu Stage (Clean Screen - No bottom text clutter) -->
+  <main id="orbit-stage">
+    <div id="orbit-ring"></div>
+  </main>
+
+  <!-- Optional Hand Gesture Mini Camera (Hidden unless turned on in Settings) -->
+  <div id="webcam-hud">
+    <video id="webcam-video" playsinline></video>
+    <div id="gesture-badge" class="absolute bottom-1 left-1 right-1 text-[10px] text-center bg-slate-950/80 text-cyan-300 rounded px-1 truncate">
+      พร้อมปัดมือ
+    </div>
+  </div>
+
+  <!-- In-App Holographic Website Frame -->
+  <div id="browser-modal" class="fixed inset-0 z-50 hidden flex-col bg-slate-950/95 backdrop-blur-md">
+    <div class="flex items-center justify-between px-4 py-2.5 bg-slate-900 border-b border-cyan-500/40 shadow-lg">
+      <div class="flex items-center gap-3 min-w-0">
+        <span id="frame-dot" class="w-3 h-3 rounded-full shrink-0" style="background: var(--active-glow); box-shadow: 0 0 10px var(--active-glow);"></span>
+        <div class="truncate">
+          <h2 id="frame-title" class="text-sm sm:text-base font-bold text-white truncate">ชื่อโปรแกรม</h2>
+          <p id="frame-url-text" class="text-[11px] text-slate-400 truncate">https://...</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <a id="frame-external-link" href="#" target="_blank" rel="noopener noreferrer"
+           class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition">
+          เปิดแท็บใหม่ ↗
+        </a>
+        <button onclick="closeBrowser()"
+                class="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-[0_0_15px_rgba(0,229,255,0.6)] transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+          </svg>
+          HOME
+        </button>
+      </div>
+    </div>
+    <div class="relative flex-1 w-full bg-white">
+      <div id="iframe-loader" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-950 text-cyan-400 z-10">
+        <div class="w-10 h-10 border-4 border-cyan-500/30 border-t-cyan-400 rounded-full animate-spin mb-3"></div>
+        <p class="text-xs tracking-wider">กำลังเชื่อมต่อระบบ...</p>
+      </div>
+      <iframe id="app-iframe" class="w-full h-full border-0" onload="document.getElementById('iframe-loader').style.display='none'"></iframe>
+    </div>
+  </div>
+
+  <!-- Settings Modal (Contains SFX toggle, Hand Gesture toggle, System Name, Glow Colors, Links, Google Sheets Sync) -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-3 sm:p-5">
+    <div class="w-full max-w-4xl max-h-[92vh] flex flex-col bg-slate-900 border border-cyan-500/40 rounded-2xl shadow-[0_0_50px_rgba(0,229,255,0.2)] overflow-hidden">
+      
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between px-5 py-3.5 bg-slate-950/90 border-b border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]"></span>
+          <h2 class="text-base sm:text-lg font-bold text-white">ตั้งค่าระบบและจัดการเมนู 3D</h2>
+        </div>
+        <button onclick="closeSettings()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="flex-1 overflow-y-auto p-5 space-y-6">
+
+        <!-- Section 1: Controls & System Name -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-950/60 p-4 rounded-xl border border-slate-800">
+          <div>
+            <label class="block text-xs font-semibold text-cyan-300 mb-1">ชื่อระบบหลัก (System Title)</label>
+            <input id="input-sys-title" type="text" placeholder="เช่น SMART HEMO-HUB 3D"
+                   class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white focus:border-cyan-400 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-cyan-300 mb-1">ชื่อหน่วยงาน / คำอธิบายรอง</label>
+            <input id="input-sys-subtitle" type="text" placeholder="เช่น หน่วยไตเทียม สถาบันบำราศนราดูร"
+                   class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white focus:border-cyan-400 focus:outline-none">
+          </div>
+
+          <!-- Toggles for SFX & Hand Gesture (Hidden from main screen) -->
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <button type="button" id="toggle-sfx-btn" onclick="toggleSfx()"
+                    class="flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold border transition">
+              <span id="sfx-icon-span">🔊</span>
+              <span id="sfx-label-span">เสียงเอฟเฟคหมุน: เปิด</span>
+            </button>
+
+            <button type="button" id="toggle-hand-btn" onclick="toggleHandGesture()"
+                    class="flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold border transition">
+              <span>✋</span>
+              <span id="hand-label-span">กล้องปัดมือไร้สัมผัส: ปิด</span>
+            </button>
+          </div>
+
+          <!-- Background Upload / URL -->
+          <div>
+            <label class="block text-xs font-semibold text-cyan-300 mb-1">ภาพพื้นหลัง (URL หรืออัปโหลดภาพจากเครื่อง)</label>
+            <div class="flex gap-2">
+              <input id="input-bg-url" type="text" placeholder="วางลิงก์รูปภาพ หรือกดอัปโหลด ->"
+                     class="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:border-cyan-400 focus:outline-none">
+              <label class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-medium text-cyan-300 cursor-pointer shrink-0 flex items-center">
+                อัปโหลดภาพ
+                <input type="file" accept="image/*" class="hidden" onchange="handleBgUpload(event)">
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Google Sheets Sync -->
+        <div class="bg-slate-950/60 p-4 rounded-xl border border-slate-800 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
+              <span>📊</span> เชื่อมต่อ Google Apps Script Web App URL (สำหรับบันทึก/ซิงค์ Google Sheets)
+            </label>
+            <button type="button" onclick="syncFromGoogleSheet()" class="text-xs text-cyan-400 hover:underline">
+              ดึงข้อมูลล่าสุดจาก Sheet ↻
+            </button>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="input-gas-url" type="url" placeholder="https://script.google.com/macros/s/...../exec"
+                   class="flex-1 px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:border-emerald-400 focus:outline-none">
+          </div>
+        </div>
+
+        <!-- Section 3: Menu List Editor with Neon Glow Color Picker -->
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-white">รายการเมนูโปรแกรม & สีเรืองแสงของการ์ด</h3>
+            <button type="button" onclick="addNewMenuItem()"
+                    class="px-3.5 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold shadow transition">
+              + เพิ่มเมนูใหม่
+            </button>
+          </div>
+
+          <div id="menu-editor-list" class="space-y-3"></div>
+        </div>
+
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="flex items-center justify-between px-5 py-3.5 bg-slate-950/90 border-t border-slate-800">
+        <button type="button" onclick="resetDefaultMenus()" class="text-xs text-slate-400 hover:text-rose-400 transition">
+          รีเซ็ตค่าเริ่มต้น
+        </button>
+        <div class="flex items-center gap-2.5">
+          <button type="button" onclick="closeSettings()"
+                  class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-medium text-slate-200 transition">
+            ยกเลิก
+          </button>
+          <button type="button" onclick="saveAllSettings()"
+                  class="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs sm:text-sm font-bold shadow-[0_0_20px_rgba(0,229,255,0.4)] transition">
+            💾 บันทึกข้อมูล & ซิงค์ Sheet
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. ICON LIBRARY & GLOW COLOR PRESETS
+    // ==========================================
+    const ICONS = {
+      kidney: `<svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.5 4C6.5 4 4 6.7 4 10c0 2.5 1.3 4.5 2.5 6 1.2 1.5 2 4 4 4 1.5 0 2.5-1.2 2.5-2.8 0-1.4-1-2.2-1-3.7s1.2-2.5 1.2-4.2C13.2 6.5 11.8 4 9.5 4z"/><path stroke-linecap="round" stroke-linejoin="round" d="M14.5 4c3 0 5.5 2.7 5.5 6 0 2.5-1.3 4.5-2.5 6-1.2 1.5-2 4-4 4-1.5 0-2.5-1.2-2.5-2.8 0-1.4 1-2.2 1-3.7s-1.2-2.5-1.2-4.2C10.8 6.5 12.2 4 14.5 4z"/></svg>`,
+      water: `<svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0z"/></svg>`,
+      shield: `<svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>`,
+      syringe: `<svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18 2l4 4m-2-2l-3.5 3.5M14 6l4 4m-9.5 1.5L15 5l4 4-6.5 6.5m-4-4L5 15v4h4l3.5-3.5m-4-4l4 4M3 21l2-2"/></svg>`,
+      pill: `<svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 20.5l10-10a4.95 4.95 0 10-7-7l-10 10a4.95 4.95 0 107 7zM8.5 8.5l7 7"/></svg>`,
+      box: `<svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>`,
+      biohazard: `<svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 10V4m0 0a4 4 0 00-3.46 2M12 4a4 4 0 013.46 2m-5.2 7l-5.2 3m0 0a4 4 0 003.46 2m-3.46-2a4 4 0 010-4m8.66 1l5.2 3m0 0a4 4 0 01-3.46 2m3.46-2a4 4 0 000-4"/></svg>`,
+      pulse: `<svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-9 4 18 3-9h4"/></svg>`,
+      flask: `<svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3h6m-5 0v5.5L4.5 18A2 2 0 006.2 21h11.6a2 2 0 001.7-3L14 8.5V3"/></svg>`,
+      cpu: `<svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3m6-3v3M9 20v3m6-3v3M20 9h3m-3 6h3M1 9h3m-3 6h3"/></svg>`,
+      chart: `<svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M9 17V9m4 8V5m4 12v-6"/></svg>`,
+      book: `<svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>`
+    };
+
+    const ICON_LABELS = {
+      kidney: 'ไตเทียม (Kidney)',
+      water: 'ระบบน้ำ RO (Water)',
+      shield: 'ความปลอดภัย (Safety)',
+      syringe: 'การให้ยา/หลอดฉีดยา',
+      pill: 'คำนวณขนาดยา (Drug)',
+      box: 'คลังเวชภัณฑ์ (Stock)',
+      biohazard: 'เฝ้าระวังเชื้อ (IC)',
+      pulse: 'สัญญาณชีพ/ฉุกเฉิน',
+      flask: 'น้ำยาฆ่าเชื้อ/Lab',
+      cpu: 'ระบบอัจฉริยะ (AI)',
+      chart: 'ตัวชี้วัด (KPI)',
+      book: 'คู่มือ/SOP'
+    };
+
+    const GLOW_PRESETS = [
+      { name: 'ฟ้าไซไฟ (Cyan)', hex: '#00e5ff' },
+      { name: 'เขียวมิ้นต์ (Mint)', hex: '#10b981' },
+      { name: 'ทองอำพัน (Gold)', hex: '#f59e0b' },
+      { name: 'น้ำเงินโคบอลต์ (Blue)', hex: '#3b82f6' },
+      { name: 'ม่วงไซเบอร์ (Purple)', hex: '#a855f7' },
+      { name: 'ชมพูนีออน (Pink)', hex: '#ec4899' },
+      { name: 'แดงฉุกเฉิน (Crimson)', hex: '#ef4444' }
+    ];
+
+    const DEFAULT_MENUS = [
+      { id: 1, title: 'Smart Hemo-Hub', subtitle: 'ศูนย์กลางสารสนเทศหน่วยไตเทียม', url: 'https://aomaree12.github.io/Nursing-Department/', icon: 'kidney', color: '#00e5ff' },
+      { id: 2, title: 'Smart RO Analytics', subtitle: 'ระบบเฝ้าระวังคุณภาพน้ำบริสุทธิ์ RO', url: 'https://aomaree12.github.io/Risk/', icon: 'water', color: '#3b82f6' },
+      { id: 3, title: 'HD Fall Safety Model', subtitle: 'ประเมินความเสี่ยงพลัดตกหกล้ม', url: 'https://aomaree12.github.io/Risk/', icon: 'shield', color: '#10b981' },
+      { id: 4, title: 'Antibiotic Lock Guide', subtitle: 'คำนวณการผสมยา Antibiotic Lock', url: 'https://aomaree12.github.io/Nursing-Department/', icon: 'syringe', color: '#a855f7' },
+      { id: 5, title: 'HD Drug Dialyzability', subtitle: 'การปรับขนาดยาในผู้ป่วยฟอกเลือด', url: 'https://aomaree12.github.io/Nursing-Department/', icon: 'pill', color: '#f59e0b' },
+      { id: 6, title: 'Stock Manager FEFO', subtitle: 'บริหารคลังอุปกรณ์สเตอไรด์', url: 'https://aomaree12.github.io/Nursing-Department/', icon: 'box', color: '#00e5ff' },
+      { id: 7, title: 'Hepatitis Surveillance', subtitle: 'เฝ้าระวังไวรัสตับอักเสบและโซนเตียง', url: 'https://aomaree12.github.io/Nursing-Department/', icon: 'biohazard', color: '#ec4899' },
+      { id: 8, title: 'HD Emergency Guide', subtitle: 'แนวทางจัดการภาวะแทรกซ้อนฉุกเฉิน', url: 'https://aomaree12.github.io/Nursing-Department/', icon: 'pulse', color: '#ef4444' }
+    ];
+
+    // ==========================================
+    // 2. APPLICATION STATE & STORAGE
+    // ==========================================
+    let state = {
+      systemTitle: 'SMART HEMO-HUB 3D',
+      systemSubtitle: 'หน่วยไตเทียม สถาบันบำราศนราดูร',
+      bgUrl: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=2000&q=85',
+      gasUrl: '',
+      sfxEnabled: true,
+      handEnabled: false,
+      menus: JSON.parse(JSON.stringify(DEFAULT_MENUS))
+    };
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem('hemoHub3D_v2');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state = { ...state, ...parsed };
+          if (!state.menus || state.menus.length === 0) {
+            state.menus = JSON.parse(JSON.stringify(DEFAULT_MENUS));
+          }
+        }
+      } catch (e) {
+        console.warn('Storage read error', e);
+      }
+      applyVisualSettings();
+    }
+
+    function saveLocalState() {
+      localStorage.setItem('hemoHub3D_v2', JSON.stringify(state));
+    }
+
+    function applyVisualSettings() {
+      document.getElementById('display-system-title').textContent = state.systemTitle || 'SMART HEMO-HUB 3D';
+      document.getElementById('display-system-subtitle').textContent = state.systemSubtitle || '';
+      if (state.bgUrl) {
+        document.getElementById('bg-layer').style.backgroundImage = `url('${state.bgUrl}')`;
+      }
+      updateSettingsToggleUI();
+    }
+
+    function hexToRgb(hex) {
+      const clean = (hex || '#00e5ff').replace('#', '');
+      const bigint = parseInt(clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean, 16);
+      const r = (bigint >> 16) & 255;
+      const g = (bigint >> 8) & 255;
+      const b = bigint & 255;
+      return `${r}, ${g}, ${b}`;
+    }
+
+    // ==========================================
+    // 3. WEB AUDIO API (GAME SCI-FI SFX)
+    // ==========================================
+    let audioCtx = null;
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playTickSound(speed = 1) {
+      if (!state.sfxEnabled) return;
+      try {
+        initAudio();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        const baseFreq = Math.min(1200, 520 + Math.abs(speed) * 280);
+        osc.frequency.setValueAtTime(baseFreq, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(180, audioCtx.currentTime + 0.045);
+
+        gain.gain.setValueAtTime(0.14, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.045);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.05);
+      } catch (e) {}
+    }
+
+    function playSelectSound() {
+      if (!state.sfxEnabled) return;
+      try {
+        initAudio();
+        const now = audioCtx.currentTime;
+        [523.25, 659.25, 1046.5].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.055);
+          gain.gain.setValueAtTime(0.15, now + i * 0.055);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.22);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.055);
+          osc.stop(now + i * 0.055 + 0.24);
+        });
+      } catch (e) {}
+    }
+
+    // ==========================================
+    // 4. 3D GRABBABLE ORBIT ENGINE + THREE.JS RING
+    // ==========================================
+    const orbitRing = document.getElementById('orbit-ring');
+    const orbitStage = document.getElementById('orbit-stage');
+    let cardElements = [];
+    let currentAngle = 0;      // in radians
+    let targetAngle = 0;
+    let velocity = 0;
+    let isDragging = false;
+    let startX = 0;
+    let lastX = 0;
+    let dragDistance = 0;
+    let lastActiveIndex = -1;
+
+    function buildMenuCards() {
+      orbitRing.innerHTML = '';
+      cardElements = [];
+
+      state.menus.forEach((menu, idx) => {
+        const card = document.createElement('div');
+        card.className = 'menu-card';
+        const color = menu.color || '#00e5ff';
+        const rgb = hexToRgb(color);
+        card.style.setProperty('--card-color', color);
+        card.style.setProperty('--card-rgb', rgb);
+
+        card.innerHTML = `
+          <div class="icon-ring" style="color: ${color};">
+            ${ICONS[menu.icon] || ICONS.kidney}
+          </div>
+          <div class="card-title">${escapeHtml(menu.title)}</div>
+          <div class="card-sub">${escapeHtml(menu.subtitle || '')}</div>
+          <div class="launch-pill">เปิดระบบ ↗</div>
+        `;
+
+        card.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (dragDistance > 10) return;
+          if (idx === lastActiveIndex) {
+            openMenuUrl(menu);
+          } else {
+            snapToIndex(idx);
+          }
+        });
+
+        orbitRing.appendChild(card);
+        cardElements.push(card);
+      });
+
+      lastActiveIndex = -1;
+      updateOrbitLayout(true);
+    }
+
+    function snapToIndex(index) {
+      const count = state.menus.length;
+      if (count === 0) return;
+      const step = (Math.PI * 2) / count;
+      const desired = -index * step;
+      // Shortest angular distance
+      let diff = desired - currentAngle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      targetAngle = currentAngle + diff;
+      velocity = 0;
+    }
+
+    function updateOrbitLayout(force = false) {
+      const count = cardElements.length;
+      if (count === 0) return;
+
+      const isMobile = window.innerWidth < 640;
+      const radiusX = isMobile ? Math.min(window.innerWidth * 0.42, 210) : Math.min(window.innerWidth * 0.34, 430);
+      const radiusZ = isMobile ? 210 : 340;
+      const step = (Math.PI * 2) / count;
+
+      let closestIdx = 0;
+      let maxZ = -99999;
+
+      cardElements.forEach((card, i) => {
+        const theta = currentAngle + i * step;
+        const x = Math.sin(theta) * radiusX;
+        const z = Math.cos(theta) * radiusZ;
+        const y = -Math.cos(theta) * 14; // subtle vertical arc
+
+        // Normalize depth from 0 (back) to 1 (front)
+        const depthNorm = (z + radiusZ) / (2 * radiusZ);
+        const scale = 0.56 + depthNorm * 0.54;
+        const rotateY = Math.sin(theta) * 28;
+
+        if (z > maxZ) {
+          maxZ = z;
+          closestIdx = i;
+        }
+
+        card.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${rotateY.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+        card.style.zIndex = Math.round(depthNorm * 40);
+
+        // Front card vs side cards opacity
+        if (i === closestIdx && depthNorm > 0.88) {
+          card.classList.add('is-front');
+          card.style.opacity = '1';
+        } else {
+          card.classList.remove('is-front');
+          card.style.opacity = (0.28 + depthNorm * 0.55).toFixed(2);
+        }
+      });
+
+      // Trigger tick SFX & ambient color update when active front item changes
+      if (closestIdx !== lastActiveIndex) {
+        if (lastActiveIndex !== -1 && !force) {
+          playTickSound(velocity * 20);
+        }
+        lastActiveIndex = closestIdx;
+        const activeMenu = state.menus[closestIdx];
+        if (activeMenu) {
+          const glow = activeMenu.color || '#00e5ff';
+          document.documentElement.style.setProperty('--active-glow', glow);
+          document.documentElement.style.setProperty('--active-glow-rgb', hexToRgb(glow));
+          if (window.updateThreeRingColor) {
+            window.updateThreeRingColor(glow);
+          }
+        }
+      }
+    }
+
+    // Drag / Grab / Touch / Wheel Physics
+    orbitStage.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      startX = e.clientX;
+      lastX = e.clientX;
+      dragDistance = 0;
+      velocity = 0;
+      initAudio();
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      // Subtle background parallax
+      const nx = (e.clientX / window.innerWidth - 0.5) * 16;
+      const ny = (e.clientY / window.innerHeight - 0.5) * 12;
+      document.getElementById('bg-layer').style.transform = `translate3d(${-nx}px, ${-ny}px, 0) scale(1.04)`;
+
+      if (!isDragging) return;
+      const dx = e.clientX - lastX;
+      lastX = e.clientX;
+      dragDistance += Math.abs(dx);
+      const sensitivity = window.innerWidth < 640 ? 0.0065 : 0.0042;
+      velocity = dx * sensitivity;
+      currentAngle += velocity;
+      targetAngle = currentAngle;
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (!isDragging) return;
+      isDragging = false;
+      // Apply inertia and magnetic snap
+      targetAngle = currentAngle + velocity * 14;
+      snapNearest();
+    });
+
+    orbitStage.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      initAudio();
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      targetAngle -= delta * 0.0022;
+      clearTimeout(window._wheelSnapTimer);
+      window._wheelSnapTimer = setTimeout(snapNearest, 140);
+    }, { passive: false });
+
+    window.addEventListener('keydown', (e) => {
+      if (!document.getElementById('settings-modal').classList.contains('hidden')) return;
+      if (!document.getElementById('browser-modal').classList.contains('hidden')) {
+        if (e.key === 'Escape') closeBrowser();
+        return;
+      }
+      const count = state.menus.length;
+      if (!count) return;
+      const step = (Math.PI * 2) / count;
+      if (e.key === 'ArrowRight') {
+        targetAngle -= step;
+        snapNearest();
+      } else if (e.key === 'ArrowLeft') {
+        targetAngle += step;
+        snapNearest();
+      } else if (e.key === 'Enter' && lastActiveIndex >= 0) {
+        openMenuUrl(state.menus[lastActiveIndex]);
+      }
+    });
+
+    function snapNearest() {
+      const count = state.menus.length;
+      if (!count) return;
+      const step = (Math.PI * 2) / count;
+      const nearestIndex = Math.round(-targetAngle / step);
+      targetAngle = -nearestIndex * step;
+    }
+
+    function animateLoop() {
+      if (!isDragging) {
+        currentAngle += (targetAngle - currentAngle) * 0.11;
+      }
+      updateOrbitLayout();
+      if (window.renderThreeScene) {
+        window.renderThreeScene(currentAngle);
+      }
+      requestAnimationFrame(animateLoop);
+    }
+
+    // ==========================================
+    // 5. THREE.JS HOLOGRAPHIC PEDESTAL & PARTICLES
+    // ==========================================
+    (function initThree() {
+      const canvas = document.getElementById('three-canvas');
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.set(0, 2.2, 8.5);
+      camera.lookAt(0, -0.3, 0);
+
+      // Glowing Holographic Base Ring
+      const ringGeo = new THREE.RingGeometry(2.7, 2.82, 64);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0x00e5ff,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.45
+      });
+      const baseRing = new THREE.Mesh(ringGeo, ringMat);
+      baseRing.rotation.x = -Math.PI / 2;
+      baseRing.position.y = -2.1;
+      scene.add(baseRing);
+
+      // Dashed Outer Tech Ring
+      const outerGeo = new THREE.RingGeometry(3.15, 3.18, 64);
+      const outerMat = new THREE.MeshBasicMaterial({
+        color: 0x00e5ff,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.22
+      });
+      const outerRing = new THREE.Mesh(outerGeo, outerMat);
+      outerRing.rotation.x = -Math.PI / 2;
+      outerRing.position.y = -2.12;
+      scene.add(outerRing);
+
+      // Ambient Floating Particles
+      const pCount = 90;
+      const pGeo = new THREE.BufferGeometry();
+      const pPos = new Float32Array(pCount * 3);
+      for (let i = 0; i < pCount; i++) {
+        pPos[i * 3] = (Math.random() - 0.5) * 14;
+        pPos[i * 3 + 1] = (Math.random() - 0.5) * 8;
+        pPos[i * 3 + 2] = (Math.random() - 0.5) * 10;
+      }
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+      const pMat = new THREE.PointsMaterial({
+        color: 0x00e5ff,
+        size: 0.055,
+        transparent: true,
+        opacity: 0.55
+      });
+      const particles = new THREE.Points(pGeo, pMat);
+      scene.add(particles);
+
+      window.updateThreeRingColor = (hex) => {
+        ringMat.color.set(hex);
+        outerMat.color.set(hex);
+        pMat.color.set(hex);
+      };
+
+      window.renderThreeScene = (orbitAngle) => {
+        baseRing.rotation.z = orbitAngle;
+        outerRing.rotation.z = -orbitAngle * 0.5;
+        particles.rotation.y += 0.0008;
+        renderer.render(scene, camera);
+      };
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    })();
+
+    // ==========================================
+    // 6. IN-APP BROWSER LAUNCHER
+    // ==========================================
+    function openMenuUrl(menu) {
+      if (!menu || !menu.url) {
+        Swal.fire({
+          icon: 'info',
+          title: 'ยังไม่ได้ตั้งค่าลิงก์',
+          text: 'กรุณาเพิ่ม URL ของโปรแกรมนี้ในเมนูตั้งค่า',
+          background: '#0f172a',
+          color: '#fff',
+          confirmButtonColor: '#06b6d4'
+        });
+        return;
+      }
+      playSelectSound();
+      const modal = document.getElementById('browser-modal');
+      const iframe = document.getElementById('app-iframe');
+      const loader = document.getElementById('iframe-loader');
+
+      document.getElementById('frame-title').textContent = menu.title;
+      document.getElementById('frame-url-text').textContent = menu.url;
+      document.getElementById('frame-external-link').href = menu.url;
+      loader.style.display = 'flex';
+      iframe.src = menu.url;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeBrowser() {
+      playTickSound(1.2);
+      const modal = document.getElementById('browser-modal');
+      const iframe = document.getElementById('app-iframe');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      iframe.src = 'about:blank';
+    }
+
+    // ==========================================
+    // 7. SETTINGS MODAL & GOOGLE SHEETS SYNC
+    // ==========================================
+    let tempMenus = [];
+
+    function openSettings() {
+      document.getElementById('input-sys-title').value = state.systemTitle;
+      document.getElementById('input-sys-subtitle').value = state.systemSubtitle;
+      document.getElementById('input-bg-url').value = state.bgUrl;
+      document.getElementById('input-gas-url').value = state.gasUrl;
+      tempMenus = JSON.parse(JSON.stringify(state.menus));
+      renderMenuEditor();
+      updateSettingsToggleUI();
+
+      const modal = document.getElementById('settings-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSettings() {
+      const modal = document.getElementById('settings-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function updateSettingsToggleUI() {
+      const sfxBtn = document.getElementById('toggle-sfx-btn');
+      const sfxIcon = document.getElementById('sfx-icon-span');
+      const sfxLabel = document.getElementById('sfx-label-span');
+      if (state.sfxEnabled) {
+        sfxBtn.className = 'flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold border border-cyan-500/60 bg-cyan-500/15 text-cyan-300 transition';
+        sfxIcon.textContent = '🔊';
+        sfxLabel.textContent = 'เสียงเอฟเฟคหมุน: เปิด';
+      } else {
+        sfxBtn.className = 'flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-400 transition';
+        sfxIcon.textContent = '🔇';
+        sfxLabel.textContent = 'เสียงเอฟเฟคหมุน: ปิด';
+      }
+
+      const handBtn = document.getElementById('toggle-hand-btn');
+      const handLabel = document.getElementById('hand-label-span');
+      if (state.handEnabled) {
+        handBtn.className = 'flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold border border-emerald-500/60 bg-emerald-500/15 text-emerald-300 transition';
+        handLabel.textContent = 'กล้องปัดมือไร้สัมผัส: เปิด';
+      } else {
+        handBtn.className = 'flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-400 transition';
+        handLabel.textContent = 'กล้องปัดมือไร้สัมผัส: ปิด';
+      }
+    }
+
+    function toggleSfx() {
+      state.sfxEnabled = !state.sfxEnabled;
+      if (state.sfxEnabled) playTickSound(1.2);
+      updateSettingsToggleUI();
+      saveLocalState();
+    }
+
+    function handleBgUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        document.getElementById('input-bg-url').value = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renderMenuEditor() {
+      const container = document.getElementById('menu-editor-list');
+      container.innerHTML = '';
+
+      tempMenus.forEach((item, index) => {
+        const iconOptions = Object.keys(ICONS).map(key =>
+          `<option value="${key}" ${item.icon === key ? 'selected' : ''}>${ICON_LABELS[key]}</option>`
+        ).join('');
+
+        const colorSwatches = GLOW_PRESETS.map(p => `
+          <button type="button" onclick="setItemColor(${index}, '${p.hex}')"
+                  title="${p.name}"
+                  class="w-5 h-5 rounded-full border ${item.color === p.hex ? 'border-white scale-125' : 'border-slate-600'} transition"
+                  style="background: ${p.hex}; box-shadow: 0 0 8px ${p.hex};">
+          </button>
+        `).join('');
+
+        const row = document.createElement('div');
+        row.className = 'p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2.5';
+        row.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-cyan-400">#${index + 1}</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="moveMenuItem(${index}, -1)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">↑</button>
+              <button type="button" onclick="moveMenuItem(${index}, 1)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">↓</button>
+              <button type="button" onclick="removeMenuItem(${index})" class="px-2 py-0.5 rounded bg-rose-950/70 hover:bg-rose-800 text-xs text-rose-300">ลบ</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-0.5">ชื่อโปรแกรม</label>
+              <input type="text" value="${escapeHtml(item.title)}" onchange="tempMenus[${index}].title = this.value"
+                     class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:border-cyan-400 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-0.5">คำอธิบายสั้น</label>
+              <input type="text" value="${escapeHtml(item.subtitle || '')}" onchange="tempMenus[${index}].subtitle = this.value"
+                     class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:border-cyan-400 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-0.5">ไอคอนประจำเมนู</label>
+              <select onchange="tempMenus[${index}].icon = this.value"
+                      class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:border-cyan-400 focus:outline-none">
+                ${iconOptions}
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-0.5">ลิงก์เว็บไซต์ (URL)</label>
+              <input type="url" value="${escapeHtml(item.url || '')}" onchange="tempMenus[${index}].url = this.value"
+                     placeholder="https://..."
+                     class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-cyan-200 focus:border-cyan-400 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">สีเมนู & การ์ดเรืองแสง</label>
+              <div class="flex items-center gap-2 flex-wrap">
+                ${colorSwatches}
+                <input type="color" value="${item.color || '#00e5ff'}" onchange="setItemColor(${index}, this.value)"
+                       title="เลือกสีอิสระ" class="w-6 h-6 rounded cursor-pointer bg-transparent border-0">
+              </div>
+            </div>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function setItemColor(index, hex) {
+      tempMenus[index].color = hex;
+      renderMenuEditor();
+    }
+
+    function addNewMenuItem() {
+      tempMenus.push({
+        id: Date.now(),
+        title: 'โปรแกรมใหม่',
+        subtitle: 'รายละเอียดระบบงาน',
+        url: 'https://',
+        icon: 'kidney',
+        color: '#00e5ff'
+      });
+      renderMenuEditor();
+    }
+
+    function removeMenuItem(index) {
+      if (tempMenus.length <= 1) {
+        Swal.fire({ icon: 'warning', title: 'ต้องมีเมนูอย่างน้อย 1 รายการ', background: '#0f172a', color: '#fff' });
+        return;
+      }
+      tempMenus.splice(index, 1);
+      renderMenuEditor();
+    }
+
+    function moveMenuItem(index, dir) {
+      const target = index + dir;
+      if (target < 0 || target >= tempMenus.length) return;
+      const swap = tempMenus[index];
+      tempMenus[index] = tempMenus[target];
+      tempMenus[target] = swap;
+      renderMenuEditor();
+    }
+
+    function resetDefaultMenus() {
+      tempMenus = JSON.parse(JSON.stringify(DEFAULT_MENUS));
+      renderMenuEditor();
+    }
+
+    async function saveAllSettings() {
+      state.systemTitle = document.getElementById('input-sys-title').value.trim() || 'SMART HEMO-HUB 3D';
+      state.systemSubtitle = document.getElementById('input-sys-subtitle').value.trim();
+      state.bgUrl = document.getElementById('input-bg-url').value.trim();
+      state.gasUrl = document.getElementById('input-gas-url').value.trim();
+      state.menus = JSON.parse(JSON.stringify(tempMenus));
+
+      saveLocalState();
+      applyVisualSettings();
+      buildMenuCards();
+      closeSettings();
+
+      // Sync to Google Sheets if GAS URL is configured
+      if (state.gasUrl) {
+        try {
+          Swal.fire({
+            title: 'กำลังบันทึกลง Google Sheets...',
+            allowOutsideClick: false,
+            background: '#0f172a',
+            color: '#fff',
+            didOpen: () => Swal.showLoading()
+          });
+
+          const res = await fetch(state.gasUrl, {
+            method: 'POST',
+            body: JSON.stringify({
+              action: 'save',
+              menus: state.menus,
+              settings: {
+                systemTitle: state.systemTitle,
+                systemSubtitle: state.systemSubtitle,
+                bgUrl: state.bgUrl.startsWith('data:') ? '' : state.bgUrl
+              }
+            })
+          });
+          const data = await res.json();
+          if (data.status === 'success') {
+            Swal.fire({
+              icon: 'success',
+              title: 'บันทึกสำเร็จ!',
+              text: 'อัปเดตเมนูและซิงค์ลง Google Sheets เรียบร้อยแล้ว',
+              timer: 1800,
+              showConfirmButton: false,
+              background: '#0f172a',
+              color: '#fff'
+            });
+          } else {
+            throw new Error(data.message || 'Sync failed');
+          }
+        } catch (err) {
+          Swal.fire({
+            icon: 'warning',
+            title: 'บันทึกในเครื่องแล้ว',
+            text: 'ไม่สามารถเชื่อมต่อ Google Sheets ได้ กรุณาตรวจสอบสิทธิ์ Web App (Anyone)',
+            background: '#0f172a',
+            color: '#fff'
+          });
+        }
+      } else {
+        Swal.fire({
+          icon: 'success',
+          title: 'บันทึกการตั้งค่าแล้ว',
+          timer: 1300,
+          showConfirmButton: false,
+          background: '#0f172a',
+          color: '#fff'
+        });
+      }
+    }
+
+    async function syncFromGoogleSheet() {
+      const url = document.getElementById('input-gas-url').value.trim();
+      if (!url) {
+        Swal.fire({ icon: 'info', title: 'กรุณาวางลิงก์ Apps Script ก่อน', background: '#0f172a', color: '#fff' });
+        return;
+      }
+      try {
+        Swal.fire({ title: 'กำลังดึงข้อมูลจาก Google Sheets...', background: '#0f172a', color: '#fff', didOpen: () => Swal.showLoading() });
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data.status === 'success' && Array.isArray(data.menus) && data.menus.length > 0) {
+          tempMenus = data.menus;
+          if (data.settings) {
+            if (data.settings.systemTitle) document.getElementById('input-sys-title').value = data.settings.systemTitle;
+            if (data.settings.systemSubtitle) document.getElementById('input-sys-subtitle').value = data.settings.systemSubtitle;
+            if (data.settings.bgUrl) document.getElementById('input-bg-url').value = data.settings.bgUrl;
+          }
+          renderMenuEditor();
+          Swal.fire({ icon: 'success', title: `ดึงข้อมูลสำเร็จ (${data.menus.length} เมนู)`, timer: 1500, showConfirmButton: false, background: '#0f172a', color: '#fff' });
+        } else {
+          Swal.fire({ icon: 'info', title: 'ไม่พบข้อมูลใน Sheet', text: 'ระบบจะใช้รายการปัจจุบัน', background: '#0f172a', color: '#fff' });
+        }
+      } catch (err) {
+        Swal.fire({ icon: 'error', title: 'เชื่อมต่อไม่สำเร็จ', text: err.message, background: '#0f172a', color: '#fff' });
+      }
+    }
+
+    // ==========================================
+    // 8. OPTIONAL HAND GESTURE CONTROL (MEDIAPIPE)
+    // ==========================================
+    let mpCamera = null;
+    let lastHandX = null;
+    let gestureCooldown = 0;
+
+    async function toggleHandGesture() {
+      state.handEnabled = !state.handEnabled;
+      updateSettingsToggleUI();
+      saveLocalState();
+
+      const hud = document.getElementById('webcam-hud');
+      const video = document.getElementById('webcam-video');
+
+      if (!state.handEnabled) {
+        hud.style.display = 'none';
+        if (mpCamera) {
+          mpCamera.stop();
+          mpCamera = null;
+        }
+        return;
+      }
+
+      hud.style.display = 'block';
+      try {
+        const hands = new Hands({
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+        });
+        hands.setOptions({
+          maxNumHands: 1,
+          modelComplexity: 0,
+          minDetectionConfidence: 0.65,
+          minTrackingConfidence: 0.6
+        });
+
+        hands.onResults((results) => {
+          const badge = document.getElementById('gesture-badge');
+          if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) {
+            lastHandX = null;
+            badge.textContent = 'ไม่พบมือในกรอบ';
+            return;
+          }
+
+          const lm = results.multiHandLandmarks[0];
+          const wristX = 1 - lm[0].x; // mirrored
+          const now = Date.now();
+
+          // Check Fist (all fingertips lower than PIP joints)
+          const isFist = lm[8].y > lm[6].y && lm[12].y > lm[10].y && lm[16].y > lm[14].y && lm[20].y > lm[18].y;
+          if (isFist && now - gestureCooldown > 1500) {
+            gestureCooldown = now;
+            badge.textContent = '✊ เปิดระบบ!';
+            if (lastActiveIndex >= 0 && document.getElementById('browser-modal').classList.contains('hidden')) {
+              openMenuUrl(state.menus[lastActiveIndex]);
+            }
+            return;
+          }
+
+          if (lastHandX !== null) {
+            const dx = wristX - lastHandX;
+            if (Math.abs(dx) > 0.035 && now - gestureCooldown > 380) {
+              gestureCooldown = now;
+              const count = state.menus.length;
+              const step = (Math.PI * 2) / count;
+              if (dx > 0) {
+                targetAngle += step;
+                badge.textContent = '👉 ปัดขวา';
+              } else {
+                targetAngle -= step;
+                badge.textContent = '👈 ปัดซ้าย';
+              }
+              snapNearest();
+            }
+          }
+          lastHandX = wristX;
+        });
+
+        mpCamera = new Camera(video, {
+          onFrame: async () => {
+            await hands.send({ image: video });
+          },
+          width: 320,
+          height: 240
+        });
+        await mpCamera.start();
+      } catch (err) {
+        state.handEnabled = false;
+        hud.style.display = 'none';
+        updateSettingsToggleUI();
+        Swal.fire({ icon: 'error', title: 'ไม่สามารถเปิดกล้องได้', text: 'กรุณาอนุญาตการใช้งานกล้องบนเบราว์เซอร์', background: '#0f172a', color: '#fff' });
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ==========================================
+    // 9. BOOTSTRAP APP
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', async () => {
+      loadState();
+      buildMenuCards();
+      animateLoop();
+
+      // Auto-fetch latest menu data from Google Sheets if URL is already saved
+      if (state.gasUrl) {
+        try {
+          const res = await fetch(state.gasUrl);
+          const data = await res.json();
+          if (data.status === 'success' && Array.isArray(data.menus) && data.menus.length > 0) {
+            state.menus = data.menus;
+            if (data.settings) {
+              if (data.settings.systemTitle) state.systemTitle = data.settings.systemTitle;
+              if (data.settings.systemSubtitle) state.systemSubtitle = data.settings.systemSubtitle;
+              if (data.settings.bgUrl) state.bgUrl = data.settings.bgUrl;
+            }
+            saveLocalState();
+            applyVisualSettings();
+            buildMenuCards();
+          }
+        } catch (e) {}
+      }
+    });
+  </script>
+</body>
+</html>
